@@ -1,5 +1,9 @@
 # 🎮 GameTrack: Organizador Inteligente de Biblioteca Steam
 
+> **Documentação completa:** consulte [`docs/README.md`](./docs/README.md) para arquitetura, instalação, configuração, API, estrutura de dados e limitações conhecidas.
+>
+> **Deploy Docker no T480:** siga o checklist [`PREPARAR-DEPLOY-T480.md`](./PREPARAR-DEPLOY-T480.md) para configurar credenciais locais, Docker e o runner do GitHub Actions.
+
 ![Python](https://img.shields.io/badge/Python-3.8+-blue?style=for-the-badge&logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Latest-009688?style=for-the-badge&logo=fastapi&logoColor=white)

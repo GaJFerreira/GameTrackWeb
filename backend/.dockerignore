@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+firebase-credentials.json
+*service-account*.json
+firebase-admin*.json
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+app/models_data

@@ -1,0 +1,60 @@
+name: Build and deploy GameTrack
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Python and React
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Check Python syntax
+        run: python -m compileall -q backend/app
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: Frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: Frontend
+        run: npm run build
+        env:
+          CI: "false"
+          REACT_APP_API_URL: /api
+
+  deploy-t480:
+    name: Deploy Docker Compose to T480
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy containers
+        env:
+          GAMETRACK_BACKEND_ENV_FILE: /etc/gametrack/backend.env
+          GAMETRACK_FIREBASE_CREDENTIALS_FILE: /etc/gametrack/firebase-admin.json
+          GAMETRACK_HTTP_PORT: "8080"
+        run: docker compose --project-name gametrack up -d --build --remove-orphans

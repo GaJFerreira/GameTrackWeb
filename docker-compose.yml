@@ -1,13 +1,49 @@
-version: '3.8'
+name: gametrack
 
 services:
   api:
-    build: ./backend
-    container_name: gametrack-backend
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./backend:/app
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: gametrack-api:local
+    restart: unless-stopped
     env_file:
-      - ./backend/.env
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - path: ${GAMETRACK_BACKEND_ENV_FILE:-./backend/.env}
+        required: true
+    secrets:
+      - firebase_admin
+    environment:
+      FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-admin
+    volumes:
+      - gametrack_models:/app/app/models_data
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    image: gametrack-frontend:local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${GAMETRACK_HTTP_PORT:-8080}:80"
+
+secrets:
+  firebase_admin:
+    file: ${GAMETRACK_FIREBASE_CREDENTIALS_FILE:-./backend/firebase-credentials.json}
+
+volumes:
+  gametrack_models:
