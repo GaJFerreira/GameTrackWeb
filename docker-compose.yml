@@ -13,7 +13,7 @@ services:
     secrets:
       - firebase_admin
     environment:
-      FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase-admin
+      FIREBASE_CREDENTIALS_PATH: /run/secrets/firebase_admin
     volumes:
       - gametrack_models:/app/app/models_data
     expose:
