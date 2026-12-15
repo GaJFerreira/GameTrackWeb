@@ -1,10 +1,8 @@
 from typing import List
 from fastapi import APIRouter, HTTPException, Depends
-from ..schemas.user_schema import UserCreate, User, UserRegisterResponse
+from ..schemas.user_schema import User
 from ..services import user_service, steam_services
-
-# Import necessário para pegar o usuário logado
-from ..routers.auth_router import verify_token as get_current_user
+from .auth_router import verify_admin_access, verify_token, verify_user_access
 
 router = APIRouter(
     prefix="/users",
@@ -12,25 +10,10 @@ router = APIRouter(
 )
 
 
-# ============================================================
-# REGISTRO DE USUÁRIO (usado internamente — o principal registro está no /auth/register)
-# ============================================================
-@router.post("/register", response_model=UserRegisterResponse)
-def register_user(payload: UserCreate):
-    try:
-        user = user_service.create_user_and_sync_steam(payload)
-        return user
-    except HTTPException as e:
-        raise e
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro interno no serviço de registro: {e}")
-
-
-# ============================================================
-# LISTAR TODOS OS USUÁRIOS
-# ============================================================
+# Listing all user profiles is restricted to Firebase accounts with the
+# custom claim `admin: true`.
 @router.get("/", response_model=List[User])
-def list_users() -> List[User]:
+def list_users(current_user=Depends(verify_admin_access)) -> List[User]:
     return user_service.get_all_users()
 
 
@@ -38,7 +21,7 @@ def list_users() -> List[User]:
 # PEGAR DADOS DE UM USUÁRIO ESPECÍFICO
 # ============================================================
 @router.get("/{user_id}", response_model=User)
-def get_user_data(user_id: str):
+def get_user_data(user_id: str, current_user=Depends(verify_user_access)):
 
     user = user_service.get_user(user_id)
 
@@ -52,7 +35,7 @@ def get_user_data(user_id: str):
 # ATUALIZAR O STEAM ID DO USUÁRIO LOGADO
 # ============================================================
 @router.put("/me/steam-id")
-async def update_steam_id(new_steam_id: str, current_user=Depends(get_current_user)):
+async def update_steam_id(new_steam_id: str, current_user=Depends(verify_token)):
 
     # 1. Valida o novo Steam ID
     await steam_services.validate_steam_id(new_steam_id)

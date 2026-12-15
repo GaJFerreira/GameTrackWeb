@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { toast } from 'react-toastify';
 
-const Cadastro = () => {
+const Cadastro = ({ onLogin }) => {
   const navigate = useNavigate();
   
   const [formData, setFormData] = useState({
@@ -48,6 +48,7 @@ const Cadastro = () => {
       const { id_token, refresh_token } = loginResponse.data;
       localStorage.setItem("token", id_token);
       localStorage.setItem("refreshToken", refresh_token);
+      onLogin?.();
       
       toast("Conta criada! Bem-vindo.");
 

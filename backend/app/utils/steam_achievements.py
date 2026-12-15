@@ -1,7 +1,7 @@
 import requests
 from ..config import settings
 
-STEAM_PLAYER_API_URL = "http://api.steampowered.com"
+STEAM_PLAYER_API_URL = "https://api.steampowered.com"
 
 
 def fetch_total_achievements(appid: int) -> int:

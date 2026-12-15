@@ -3,12 +3,13 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
 from firebase_admin import auth
 import requests
+from typing import Optional
 from ..config import settings
 from ..schemas.user_schema import UserCreate
 from ..services import user_service, steam_services
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 
 
 class RegisterRequest(BaseModel):
@@ -22,13 +23,43 @@ class LoginRequest(BaseModel):
     password: str
 
 
-def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
+def verify_token(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+):
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Token ausente.")
     token = credentials.credentials
     try:
         decoded = auth.verify_id_token(token, clock_skew_seconds=30)
         return decoded
     except Exception:
         raise HTTPException(status_code=401, detail="Token inválido ou expirado")
+
+
+def verify_user_access(
+    user_id: str,
+    current_user=Depends(verify_token),
+):
+    """Require a valid Firebase token belonging to the requested user."""
+    if current_user.get("uid") != user_id:
+        raise HTTPException(status_code=403, detail="Acesso negado.")
+    return current_user
+
+
+def verify_admin_access(current_user=Depends(verify_token)):
+    """Require the Firebase custom claim `admin: true`."""
+    if current_user.get("admin") is not True:
+        raise HTTPException(status_code=403, detail="Acesso restrito a administradores.")
+    return current_user
+
+
+def rollback_auth_account(user_record):
+    if user_record is None:
+        return
+    try:
+        auth.delete_user(user_record.uid)
+    except Exception as rollback_error:
+        print(f"Falha ao remover conta Firebase criada parcialmente: {rollback_error}")
 
 
 # ============================================================
@@ -38,6 +69,7 @@ def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
 async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks):
 
     # 1) VALIDA O STEAM ID ANTES DE QUALQUER COISA
+    user_firebase = None
     try:
         await steam_services.validate_steam_id(body.steam_id)
     except HTTPException as e:
@@ -57,7 +89,6 @@ async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks
         user_data_service = UserCreate(
             email=body.email,
             steam_id=body.steam_id,
-            password=body.password,
             personaname=body.steam_id,
         )
 
@@ -82,8 +113,10 @@ async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks
         }
 
     except HTTPException as e:
+        rollback_auth_account(user_firebase)
         raise e
     except Exception as e:
+        rollback_auth_account(user_firebase)
         print(f"Erro no registro: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -100,8 +133,11 @@ def login_user(body: LoginRequest):
         "returnSecureToken": True
     }
 
-    resp = requests.post(url, json=payload)
-    data = resp.json()
+    try:
+        resp = requests.post(url, json=payload, timeout=10)
+        data = resp.json()
+    except (requests.RequestException, ValueError) as e:
+        raise HTTPException(status_code=502, detail="Não foi possível comunicar com o Firebase.") from e
 
     if resp.status_code != 200:
         raise HTTPException(status_code=400, detail=data.get("error", {}).get("message"))

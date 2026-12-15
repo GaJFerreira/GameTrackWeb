@@ -17,16 +17,7 @@ def _find_route(client, path, method):
     return None
 
 
-def test_steam_sync_not_crashing(monkeypatch):
-    # MOCK da função de sync para não chamar a API real
-    def fake_sync(self, user_id, steam_id):
-        return []  # Simula sucesso sem bater na Steam
-
-    monkeypatch.setattr(
-        "app.services.steam_services.SteamService.sync_library",
-        fake_sync
-    )
-
+def test_steam_sync_requires_authentication():
     path = _find_route(client, "/api/steam/sync", "POST")
 
     assert path is not None, "Rota POST /steam/sync/{user_id}/{steam_id} não encontrada"
@@ -34,4 +25,4 @@ def test_steam_sync_not_crashing(monkeypatch):
     final_path = path.replace("{user_id}", FAKE_USER).replace("{steam_id}", FAKE_STEAM)
     resp = client.post(final_path)
 
-    assert resp.status_code != 500
+    assert resp.status_code == 401

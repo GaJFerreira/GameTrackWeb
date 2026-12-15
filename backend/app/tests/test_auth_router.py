@@ -12,16 +12,27 @@ def _find_route(client, contains: str, method: str):
     return None
 
 
-def test_login_returns_400_with_invalid_credentials(client):
+def test_login_returns_400_with_invalid_credentials(client, monkeypatch):
     path = _find_route(client, "/login", "POST")
     assert path is not None, "Rota /auth/login não encontrada"
+
+    class FirebaseErrorResponse:
+        status_code = 400
+
+        @staticmethod
+        def json():
+            return {"error": {"message": "INVALID_PASSWORD"}}
+
+    monkeypatch.setattr(
+        "app.routers.auth_router.requests.post",
+        lambda *args, **kwargs: FirebaseErrorResponse(),
+    )
 
     resp = client.post(path, json={
         "email": "naoexiste@teste.com",
         "password": "senhaerrada"
     })
 
-    # Firebase SEMPRE responde erro 400 quando login falha
     assert resp.status_code == 400
 
 

@@ -2,13 +2,13 @@
 
 Este repositório está preparado para compilar a API Python e o frontend React no GitHub Actions e, após push na branch `main`, reconstruir e reiniciar os containers no T480. O GitHub conecta ao servidor por um **runner self-hosted** instalado nele. As credenciais Firebase e Steam ficam no T480, fora do Git; não precisam ser enviadas ao GitHub.
 
-> **Importante sobre acesso externo:** o app atual tem endpoints de metas, usuários, sincronização e recomendações sem autorização consistente. O proxy Docker não resolve isso. Não encaminhe a porta do T480 para a internet nem exponha a rede publicamente antes de corrigir e revisar a autorização dessas rotas. Use inicialmente em uma rede privada controlada.
+> **Importante sobre acesso externo:** as rotas de dados agora exigem Firebase ID token e validação do UID; a listagem global de usuários exige a custom claim `admin: true`. Publique e confira essa revisão no T480 antes de confiar na proteção. Faça a revisão dos testes e configure HTTPS/firewall antes de encaminhar portas para a internet. Use inicialmente em uma rede privada controlada.
 
 ## O que já foi preparado
 
 - `docker-compose.yml` sobe `api` e `frontend`; só o frontend publica uma porta no host. Nginx entrega a SPA e encaminha `/api/...` ao FastAPI na rede Docker.
 - `Frontend/Dockerfile` instala dependências com `npm ci`, gera o build React e serve os arquivos por Nginx.
-- `.github/workflows/pipeline.yml` verifica sintaxe Python e build React em runner hospedado pelo GitHub. Em push para `main`, também faz deploy no runner do T480.
+- `.github/workflows/pipeline.yml` instala dependências Python, executa os testes backend, verifica sintaxe Python e compila o React em runner hospedado pelo GitHub. Em push para `main`, só faz deploy no runner do T480 se essas etapas passarem.
 - As credenciais Firebase são montadas como secret Docker e não são copiadas para a imagem.
 - `.gitignore` e `.dockerignore` excluem `.env`, chaves JSON, node_modules, builds e logs Firebase.
 - Workflows antigos que publicavam no Firebase Hosting/Render foram substituídos para evitar deploy para o destino anterior.
@@ -136,5 +136,5 @@ O endpoint `/` do backend serve health check. Se o frontend abrir, mas login/bib
 
 Para este destino self-hosted, **não é necessário guardar** `FIREBASE_WEB_API_KEY`, `STEAM_API_KEY` ou o JSON administrativo em GitHub Secrets. Eles residem em `/etc/gametrack` no T480. O runner recebe somente os arquivos locais ao iniciar Compose.
 
-O workflow não publica uma URL pública nem configura DNS, HTTPS ou port forwarding. Para acesso fora da rede local será preciso decidir um domínio/túnel/reverse proxy e, antes, corrigir autorização no backend e configurar HTTPS/firewall.
+O workflow não publica uma URL pública nem configura DNS, HTTPS ou port forwarding. Para acesso fora da rede local será preciso decidir um domínio/túnel/reverse proxy, revisar a autorização e configurar HTTPS/firewall.
 

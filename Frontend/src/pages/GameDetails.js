@@ -111,7 +111,7 @@ const GameDetails = () => {
               <div className="d-flex justify-content-around text-white">
                 <div className="text-center">
                   <FaClock className="text-primary mb-1 h5" />
-                  <div className="small fw-bold">{gameData.horas_jogadas ? Math.round(gameData.horas_jogadas / 60) : 0}h</div>
+                  <div className="small fw-bold">{Math.round(Number(gameData.horas_jogadas) || 0)}h</div>
                   <div className="text-white-50" style={{fontSize: '0.7rem'}}>JOGADAS</div>
                 </div>
                 <div className="text-center">

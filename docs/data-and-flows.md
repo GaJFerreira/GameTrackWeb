@@ -12,7 +12,7 @@ users/{uid}
 
 ### Perfil (`users/{uid}`)
 
-Campos usados pelo esquema e serviços: `email`, `steam_id`, `personaname`, `realname`, `avatar`, `profileurl` e `loccountrycode`. O cadastro constrói também `UserCreate`, que possui `password`; `register_user_db` converte os dados para um dicionário antes de criar `User`. Como `User` não declara senha, Pydantic normalmente a descarta ao validar o perfil final, mas a senha é passada desnecessariamente pelo modelo/serviço e deve ser eliminada da camada de persistência de forma explícita.
+Campos usados pelo esquema e serviços: `email`, `steam_id`, `personaname`, `realname`, `avatar`, `profileurl` e `loccountrycode`. Senhas são usadas apenas por Firebase Authentication; o esquema do perfil Firestore não contém campo de senha.
 
 ### Jogo (`users/{uid}/games/{appid}`)
 
@@ -21,7 +21,7 @@ O `GameBase` define, entre outros:
 | Grupo | Campos principais |
 | --- | --- |
 | Identificação Steam | `appid`, `name`, `img_icon_url`, `img_logo_url` |
-| Uso | `playtime_forever` (minutos segundo Steam), `horas_jogadas` (calculado na sincronização) |
+| Uso | `playtime_forever` (minutos segundo Steam), `horas_jogadas` (minutos convertidos e arredondados para horas inteiras na sincronização) |
 | Organização pessoal | `status`, `interesse`, `nota_pessoal`, `data_compra`, `tipo_cadastro` |
 | Dados de jogo | `genero`, `desenvolvedor`, `publisher`, descrições, idiomas e data de lançamento |
 | Loja | `preco`, `metacritic`, requisitos, categorias |
@@ -31,17 +31,17 @@ Status aceitos pelo enum: `Não Iniciado`, `Não Tenho Interesse`, `Quero Jogar`
 
 ### Meta (`users/{uid}/metas/{meta_id}`)
 
-O schema Python define `tipo` como `TEMPO` ou `CONCLUSAO`, `valor_meta`, `progresso_atual`, `data_limite` e status `EM_ANDAMENTO`, `CONCLUIDA` ou `EXPIRADA`. O model também grava/calcula `game_name` e `percentual`. Contudo, o frontend atual usa as chaves `game`, `type`, `target`, `deadline`. Essa incompatibilidade afeta a atualização automática. A listagem do router retorna `to_dict()` e não garante adicionar o ID do documento; a criação adiciona `id` ao conteúdo.
+O contrato canônico usa `game_name`, `tipo` (`TEMPO` ou `CONCLUSAO`), `valor_meta`, `data_limite`, `progresso_atual`, `percentual` e status `EM_ANDAMENTO`, `CONCLUIDA` ou `EXPIRADA`. A API ainda normaliza documentos legados que usam `game`, `type`, `target` e `deadline`. Metas `TEMPO` medem horas jogadas; metas `CONCLUSAO` acompanham o desbloqueio de todas as conquistas Steam. A listagem inclui o ID do documento.
 
 ## Cadastro e login
 
 1. O browser envia email, senha e Steam ID a `/auth/register`.
 2. A API consulta a Steam para validar o perfil.
 3. Firebase Authentication cria a conta.
-4. A API busca dados básicos do perfil Steam e grava o perfil em Firestore.
+4. A API busca dados básicos do perfil Steam e grava o perfil em Firestore. Se essa gravação falhar, tenta remover a conta Firebase Auth recém-criada.
 5. Uma tarefa em segundo plano inicia sincronização Steam.
 6. O frontend chama `/auth/login`, recebe tokens e os mantém em `localStorage`.
-7. O cliente Axios envia o ID token como Bearer nas chamadas seguintes.
+7. O cliente Axios envia o ID token como Bearer nas chamadas seguintes. O backend verifica o token e confere o UID contra o recurso solicitado.
 
 O login não implementa renovação automática com o refresh token; o interceptor remove ambos os tokens ao receber 401 e redireciona para `/login`.
 
@@ -49,7 +49,7 @@ O login não implementa renovação automática com o refresh token; o intercept
 
 1. A API chama `IPlayerService/GetOwnedGames` com o Steam ID e a chave de API.
 2. Para cada jogo, consulta detalhes da loja e estatísticas de conquistas.
-3. Calcula `horas_jogadas` arredondando `playtime_forever / 60`.
+3. Calcula `horas_jogadas` arredondando `playtime_forever / 60`; a interface exibe esse valor diretamente em horas.
 4. Valida cada jogo com `GameBase` e grava em lotes de até 10.
 5. Se o documento já existe, atualiza dados Steam sem substituir campos pessoais protegidos; caso contrário, cria o documento.
 6. Atualiza metas e tenta treinar o classificador.
@@ -64,4 +64,4 @@ Se não houver modelo utilizável, a aplicação tenta treinar; se não puder, u
 
 ## Metas e conquistas
 
-`MetaModel.update_goals` é chamado ao final da sincronização Steam. Meta de tempo compara horas jogadas ao objetivo numérico extraído de `valor_meta`. Meta de conclusão consulta conquistas Steam e calcula obtidas/totais. Não há job agendado; o progresso só é recalculado quando a sincronização acontece. O formato esperado pelo model difere do payload atual da tela de metas.
+`MetaModel.update_goals` é chamado ao final da sincronização Steam. Meta de tempo compara horas jogadas ao objetivo numérico extraído de `valor_meta`. Meta de conclusão consulta conquistas Steam e calcula obtidas/totais. Não há job agendado; o progresso só é recalculado quando a sincronização acontece.

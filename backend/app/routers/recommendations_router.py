@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Path, HTTPException
+from fastapi import APIRouter, Path, HTTPException, Depends
 from fastapi.responses import StreamingResponse
 from ..services.ai_services import generate_recommendations, prepare_data_for_ai, train_and_save_model
 from ..models import game_model
@@ -6,6 +6,7 @@ from typing import List, Dict, Any, Union
 import io
 import pandas as pd
 from fastapi import BackgroundTasks
+from .auth_router import verify_user_access
 
 router = APIRouter(
     prefix="/recommendations",
@@ -13,7 +14,8 @@ router = APIRouter(
 )
 @router.get("/{user_id}", response_model=Dict[str, Union[List[Dict[str, Any]], List[str]]])
 async def get_game_recommendations(
-    user_id: str = Path(..., title="ID do Usuário no Firebase", description="UID do usuário para gerar recomendações.")
+    user_id: str = Path(..., title="ID do Usuário no Firebase", description="UID do usuário para gerar recomendações."),
+    current_user: dict = Depends(verify_user_access),
 ):
 
     try:
@@ -32,7 +34,8 @@ async def get_game_recommendations(
 
 @router.get("/export-csv/{user_id}")
 async def export_user_data_csv(
-    user_id: str = Path(..., title="ID do Usuário", description="UID para exportar dados.")
+    user_id: str = Path(..., title="ID do Usuário", description="UID para exportar dados."),
+    current_user: dict = Depends(verify_user_access),
 ):
 
     try:
@@ -55,6 +58,8 @@ async def export_user_data_csv(
         
         return response
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Erro ao exportar CSV: {e}")
         raise HTTPException(status_code=500, detail=f"Erro ao exportar CSV: {str(e)}")
@@ -62,7 +67,8 @@ async def export_user_data_csv(
 @router.post("/train/{user_id}")
 async def force_train_model(
     background_tasks: BackgroundTasks,
-    user_id: str = Path(..., title="ID do Usuário")
+    user_id: str = Path(..., title="ID do Usuário"),
+    current_user: dict = Depends(verify_user_access),
 ):
 
     background_tasks.add_task(train_and_save_model, user_id)

@@ -6,7 +6,7 @@ import api from '../services/api';
 const Metas = () => {
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [newGoal, setNewGoal] = useState({ game: '', type: 'Conclusão', target: '', deadline: '' });
+  const [newGoal, setNewGoal] = useState({ game: '', type: 'CONCLUSAO', target: '', deadline: '' });
   const [libraryGames, setLibraryGames] = useState([]);
 
   useEffect(() => {
@@ -33,8 +33,8 @@ const Metas = () => {
   const handleAddGoal = async (e) => {
     e.preventDefault();
     
-    if (!newGoal.game || !newGoal.target) {
-        toast.error('Preencha o nome do jogo e o alvo da meta!');
+    if (!newGoal.game || (newGoal.type === 'TEMPO' && !newGoal.target)) {
+        toast.error('Selecione um jogo e informe o alvo em horas para metas de tempo.');
         return;
     }
 
@@ -42,11 +42,17 @@ const Metas = () => {
         const authResponse = await api.get('/auth/me');
         const uid = authResponse.data.user.uid;
 
-        const response = await api.post(`/metas/${uid}`, newGoal);
+        const payload = {
+          game_name: newGoal.game,
+          tipo: newGoal.type,
+          valor_meta: newGoal.type === 'TEMPO' ? `${newGoal.target} horas` : 'Todas as conquistas Steam',
+          data_limite: newGoal.deadline || null
+        };
+        const response = await api.post(`/metas/${uid}`, payload);
         
         setGoals([...goals, response.data]);
         
-        setNewGoal({ game: '', type: 'Conclusão', target: '', deadline: '' }); 
+        setNewGoal({ game: '', type: 'CONCLUSAO', target: '', deadline: '' }); 
         toast.success('Meta criada com sucesso!');
 
     } catch (error) {
@@ -115,19 +121,22 @@ const Metas = () => {
                   value={newGoal.type}
                   onChange={e => setNewGoal({...newGoal, type: e.target.value})}
                 >
-                  <option value="Conclusão">Conclusão (Zerar/Platinar)</option>
-                  <option value="Tempo">Tempo de Jogo (Horas)</option>
+                  <option value="CONCLUSAO">Platinar (todas as conquistas Steam)</option>
+                  <option value="TEMPO">Tempo de jogo (horas)</option>
                 </select>
               </div>
 
               <div className="mb-3">
-                <label className="form-label text-secondary small">Valor do Alvo</label>
+                <label className="form-label text-secondary small">Alvo em horas</label>
                 <input 
-                  type="text" 
+                  type="number"
+                  min="1"
+                  step="1"
                   className="form-control form-control-dark" 
-                  placeholder={newGoal.type === 'Tempo' ? "Ex: 50 Horas" : "Ex: Finalizar modo Difícil"}
+                  placeholder="Ex: 50"
                   value={newGoal.target}
                   onChange={e => setNewGoal({...newGoal, target: e.target.value})}
+                  disabled={newGoal.type !== 'TEMPO'}
                 />
               </div>
 
@@ -156,7 +165,10 @@ const Metas = () => {
           </div>
 
           <div className="row g-3">
-            {goals.map((goal, index) => (
+            {goals.map((goal, index) => {
+              const goalTypeLabel = goal.tipo === 'TEMPO' ? 'Tempo' : 'Platinar';
+              const progress = Math.max(0, Math.min(100, Number(goal.percentual) || 0));
+              return (
               <div key={goal.id || index} className="col-12">
                 
                 <div className="card bg-dark border border-secondary border-opacity-25 rounded-4 p-3 text-white metas-card">
@@ -164,16 +176,16 @@ const Metas = () => {
                   <div className="d-flex justify-content-between align-items-center mb-3">
                     
                     <div className="d-flex align-items-center gap-3">
-                      <h5 className="fw-bold mb-0 text-primary">{goal.game}</h5>
-                      <span className={`badge ${goal.type === 'Tempo' ? 'bg-info' : 'bg-success'}`}>
-                        {goal.type}
+                      <h5 className="fw-bold mb-0 text-primary">{goal.game_name}</h5>
+                      <span className={`badge ${goal.tipo === 'TEMPO' ? 'bg-info' : 'bg-success'}`}>
+                        {goalTypeLabel}
                       </span>
                     </div>
                     
                     <div className="d-flex align-items-center gap-3 text-secondary">
                       <div className="d-flex align-items-center gap-1 small">
                         <FaCalendarAlt /> 
-                        <span>{goal.deadline || 'Sem prazo'}</span>
+                        <span>{goal.data_limite || 'Sem prazo'}</span>
                       </div>
                       
                       <button 
@@ -196,21 +208,22 @@ const Metas = () => {
                   <div>
                     <div className="d-flex justify-content-between small mb-1 text-secondary progress-info">
                       <span>Progresso</span>
-                      <span>Alvo: {goal.target} ({goal.progress || 0}%)</span>
+                      <span>Alvo: {goal.valor_meta} · {goal.progresso_atual || 'Sem progresso'} ({progress}%)</span>
                     </div>
 
                     <div className="progress bg-black">
                       <div 
-                        className={`progress-bar ${goal.progress === 100 ? 'bg-success' : 'bg-brand-red'}`} 
+                        className={`progress-bar ${progress === 100 ? 'bg-success' : 'bg-brand-red'}`} 
                         role="progressbar" 
-                        style={{ width: `${goal.progress || 0}%` }}
+                        style={{ width: `${progress}%` }}
                       ></div>
                     </div>
                   </div>
 
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             {!loading && goals.length === 0 && (
               <div className="text-center text-secondary py-5">

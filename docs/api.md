@@ -4,11 +4,11 @@
 
 - Prefixo global: `/api`.
 - Formato predominante: JSON.
-- Para endpoints que validam autenticação, enviar `Authorization: Bearer <Firebase ID token>`.
+- Para endpoints privados, enviar `Authorization: Bearer <Firebase ID token>`.
 - O token é um Firebase ID token retornado pelo endpoint de login, não o refresh token.
-- A API também expõe `/` (health/message simples) e `/api/test-firebase` (escreve um documento de teste no Firestore).
+- A API também expõe `/` como health/message simples.
 
-> **Atenção:** as rotas listadas abaixo não têm todas o mesmo nível de autenticação. A tabela marca o comportamento atual do código; endpoints sem validação não devem ser expostos como dados privados.
+Cadastro e login são públicos por definição. Rotas de dados exigem token e UID correspondente. A listagem global de usuários exige a custom claim Firebase `admin: true`.
 
 ## Autenticação
 
@@ -42,12 +42,13 @@ Valida o ID token e retorna claims decodificadas em `user` (inclui normalmente `
 
 | Método e caminho | Descrição | Auth atual |
 | --- | --- | --- |
-| `POST /api/users/register` | Registro alternativo através do serviço de usuário | Não |
-| `GET /api/users/` | Lista usuários | Não |
-| `GET /api/users/{user_id}` | Busca perfil | Não |
+| `GET /api/users/` | Lista usuários | Bearer e custom claim `admin: true` |
+| `GET /api/users/{user_id}` | Busca o próprio perfil | Bearer e UID correspondente |
 | `PUT /api/users/me/steam-id?new_steam_id=...` | Valida e atualiza Steam ID do usuário do token | Bearer obrigatório |
 
-O frontend usa principalmente `GET /users/{uid}` e a atualização `/users/me/steam-id`. O endpoint alternativo de registro chama `create_user_and_sync_steam`, que não está definido no `user_service.py` atual; portanto, não é um fluxo confiável na implementação presente.
+O frontend usa `GET /users/{uid}` e a atualização `/users/me/steam-id`. O cadastro de contas é feito por `/auth/register`; o endpoint alternativo de registro foi removido.
+
+Para conceder a claim administrativa, uma operação confiável no servidor pode usar `firebase_admin.auth.set_custom_user_claims(uid, {"admin": True})`. Não disponibilize uma rota pública para isso. O usuário precisa obter um ID token novo após a alteração da claim.
 
 ## Jogos
 
@@ -55,38 +56,47 @@ O frontend usa principalmente `GET /users/{uid}` e a atualização `/users/me/st
 | --- | --- | --- |
 | `GET /api/games/{user_id}` | Lista jogos | Bearer e UID correspondente |
 | `GET /api/games/{user_id}/{game_id}` | Lê um jogo | Bearer e UID correspondente |
-| `POST /api/games/{user_id}` | Cria jogo | Verificação incompleta; ver observação |
+| `POST /api/games/{user_id}` | Cria jogo validado por `GameCreate` | Bearer e UID correspondente |
 | `PUT /api/games/{user_id}/{game_id}` | Atualiza campos enviados | Bearer e UID correspondente |
 | `DELETE /api/games/{user_id}/{game_id}` | Remove jogo | Bearer e UID correspondente |
 
-Jogos Steam sincronizados usam o Steam `appid` como ID de documento. O POST manual cria documento com ID Firestore automático. O corpo das operações de escrita é um objeto JSON. A listagem atualmente devolve os dados Firestore sem acrescentar ID do documento.
-
-Observação: `POST /games/{user_id}` declara `token` como parâmetro opcional comum, não como dependência Bearer. Sem jogo, aceita uma chamada sem token e devolve mensagem de payload vazio; com payload, a ausência de token resulta em 401. Não é uma forma consistente de autenticação.
+Jogos Steam e jogos criados manualmente usam o Steam `appid` como ID de documento. O POST exige `appid` e `name` conforme `GameCreate`. A listagem devolve os dados salvos no Firestore.
 
 ## Steam
 
 ### `POST /api/steam/sync/{user_id}/{steam_id}`
 
-Agenda a sincronização e retorna `status: processing`. Não aguarda conclusão e não fornece um identificador consultável de tarefa. O endpoint não valida token no código atual.
+Agenda a sincronização e retorna `status: processing`. Exige Bearer, UID correspondente e Steam ID igual ao registrado no perfil. Não aguarda conclusão e não fornece um identificador consultável de tarefa.
 
 ## Metas
 
 | Método e caminho | Descrição | Auth atual |
 | --- | --- | --- |
-| `GET /api/metas/{user_id}` | Lista metas | Não |
-| `POST /api/metas/{user_id}` | Cria meta usando o JSON recebido e adiciona `id` | Não |
-| `PUT /api/metas/{user_id}/{meta_id}` | Atualiza meta | Não |
-| `DELETE /api/metas/{user_id}/{meta_id}` | Remove meta | Não |
+| `GET /api/metas/{user_id}` | Lista metas e IDs dos documentos | Bearer e UID correspondente |
+| `POST /api/metas/{user_id}` | Cria meta usando o JSON recebido e adiciona `id` | Bearer e UID correspondente |
+| `PUT /api/metas/{user_id}/{meta_id}` | Atualiza meta | Bearer e UID correspondente |
+| `DELETE /api/metas/{user_id}/{meta_id}` | Remove meta | Bearer e UID correspondente |
 
-O router aceita campos JSON sem validação por schema Pydantic. O frontend envia atualmente `game`, `type`, `target` e `deadline`. Já `MetaModel.update_goals` espera campos como `game_name`, `tipo`, `valor_meta`, e valores de tipo `TEMPO` ou `CONCLUSAO`; portanto os nomes e valores não estão alinhados e o progresso automático pode não encontrar as metas criadas pela interface.
+O corpo de criação é validado por `MetaCreate` e usa o contrato canônico:
+
+```json
+{
+  "game_name": "Hades",
+  "tipo": "TEMPO",
+  "valor_meta": "50 horas",
+  "data_limite": "2027-06-30"
+}
+```
+
+`tipo` aceita `TEMPO` e `CONCLUSAO`. Meta `TEMPO` exige alvo numérico positivo; meta `CONCLUSAO` acompanha todas as conquistas Steam do jogo. Payloads antigos (`game`, `type`, `target`, `deadline`) continuam sendo normalizados para manter compatibilidade. A listagem responde com `game_name`, `tipo`, `valor_meta`, `data_limite`, `progresso_atual`, `percentual`, `status` e `id`.
 
 ## Recomendações
 
 | Método e caminho | Descrição | Auth atual |
 | --- | --- | --- |
-| `GET /api/recommendations/{user_id}` | Gera/retorna até 10 recomendações e avisos | Não |
-| `GET /api/recommendations/export-csv/{user_id}` | Exporta atributos da biblioteca como CSV | Não |
-| `POST /api/recommendations/train/{user_id}` | Agenda treinamento | Não |
+| `GET /api/recommendations/{user_id}` | Gera/retorna até 10 recomendações e avisos | Bearer e UID correspondente |
+| `GET /api/recommendations/export-csv/{user_id}` | Exporta atributos da biblioteca como CSV | Bearer e UID correspondente |
+| `POST /api/recommendations/train/{user_id}` | Agenda treinamento | Bearer e UID correspondente |
 
 A resposta de recomendação contém `recommendations` e `warnings`. Cada recomendação inclui `appid`, `name`, `probabilidade_finalizar` (percentual calculado pelo modelo e regras de status) e `genero`. O CSV pode conter dados derivados da biblioteca do usuário.
 
@@ -96,8 +106,8 @@ A resposta de recomendação contém `recommendations` e `warnings`. Cada recome
 | --- | --- |
 | 400 | Dados inválidos ou credenciais recusadas em alguns fluxos |
 | 401 | Token inválido/ausente em rotas protegidas |
-| 403 | Token válido, mas UID diferente do `user_id` solicitado |
-| 404 | Recurso/dados insuficientes, embora alguns handlers convertam indevidamente o erro em 500 |
+| 403 | Token válido, mas UID diferente do `user_id`, ou ausência da claim administrativa exigida |
+| 404 | Recurso não encontrado ou dados insuficientes |
 | 500 | Erro interno/Firebase ou falha não tratada |
-| 502 | Falha de comunicação com Steam na validação |
+| 502 | Falha de comunicação com Steam ou Firebase |
 

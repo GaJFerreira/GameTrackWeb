@@ -33,8 +33,8 @@ Desenvolvido como projeto final de semestre acadêmico, o GameTrack resolve o pa
 
 **Principais Diferenciais:**
 * **Integração Real:** Conecta com a conta Steam do usuário para puxar jogos e conquistas automaticamente.
-* **Recomendação via IA:** Algoritmo (XGBoost/Scikit-learn) que analisa o perfil de jogo para sugerir títulos com maior probabilidade de finalização.
-* **Gestão de Metas:** Defina prazos ou metas de horas para "zerar" seus jogos.
+* **Recomendação via IA:** Classificador Random Forest do scikit-learn analisa o perfil de jogo e ordena sugestões de títulos do backlog.
+* **Gestão de Metas:** Acompanhe metas de horas jogadas ou de desbloquear todas as conquistas Steam, com prazo opcional.
 
 ---
 
@@ -44,7 +44,7 @@ Desenvolvido como projeto final de semestre acadêmico, o GameTrack resolve o pa
 * **Linguagem:** Python
 * **Framework:** FastAPI
 * **Banco de Dados/Auth:** Firebase (Firestore & Authentication)
-* **IA & Dados:** XGBoost, Scikit-learn, Pandas, Numpy
+* **IA & Dados:** Scikit-learn (Random Forest), Pandas, NumPy
 * **Validação:** Pydantic
 
 ### Frontend

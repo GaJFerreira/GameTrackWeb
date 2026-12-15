@@ -56,7 +56,7 @@ function App() {
           />
           <Route 
             path="/cadastro" 
-            element={!isAuthenticated ? <Cadastro /> : <Navigate to="/biblioteca" />} 
+            element={!isAuthenticated ? <Cadastro onLogin={handleLogin} /> : <Navigate to="/biblioteca" />} 
           />
 
           {/* ROTAS PROTEGIDAS */}

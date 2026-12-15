@@ -15,7 +15,8 @@ class UserBase(BaseModel):
 
 
 class UserCreate(UserBase):
-    password: str 
+    """User profile data stored in Firestore; credentials live in Firebase Auth."""
+    pass
 
 
 class UserUpdate(BaseModel):

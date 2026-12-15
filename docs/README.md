@@ -23,7 +23,7 @@ O GameTrack é uma aplicação web para organizar uma biblioteca de jogos Steam,
 | Recomendações | Pandas, NumPy, scikit-learn (Random Forest), joblib |
 | Hospedagem/configuração | Firebase Hosting (configuração presente), Docker Compose |
 
-O README da raiz também lista XGBoost, mas o código atual usa `RandomForestClassifier` do scikit-learn.
+O recomendador atual usa `RandomForestClassifier` do scikit-learn.
 
 ## Estrutura do repositório
 
@@ -55,4 +55,4 @@ Consulte [Instalação e configuração](setup.md) antes de iniciar os serviços
 
 ## Estado da documentação
 
-Os endpoints e comportamentos descritos refletem os arquivos atuais. A documentação não implica que uma rota esteja segura só porque o cliente React a acessa após login: há endpoints no backend sem validação de token. Veja [Limitações](limitations.md) antes de expor a API publicamente.
+Os endpoints e comportamentos descritos refletem os arquivos atuais. A autorização dos dados é aplicada no backend por Firebase ID token e UID; revise essa proteção e configure HTTPS/firewall antes de expor a API publicamente. Veja [Limitações](limitations.md).

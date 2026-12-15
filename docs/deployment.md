@@ -58,7 +58,7 @@ gcloud run deploy gametrack-api \
   --allow-unauthenticated
 ```
 
-O acesso público no nível Cloud Run permite que o navegador alcance a API; isso **não autentica o usuário da aplicação**. As rotas de dados precisam validar Firebase ID token e conferir o UID em cada request. No estado atual há rotas privadas sem essa validação (veja [limitações](limitations.md)); corrija antes de expor dados reais.
+O acesso público no nível Cloud Run permite que o navegador alcance a API; isso **não autentica o usuário da aplicação**. As rotas de dados validam Firebase ID token e conferem o UID em cada request. Revise e valide a autorização com testes antes de expor dados reais; veja [limitações](limitations.md).
 
 Na página Cloud Run do serviço, configure secrets como variáveis/arquivo conforme acima e ajuste recursos/escala. Copie a URL HTTPS gerada, por exemplo `https://gametrack-api-....run.app`.
 

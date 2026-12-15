@@ -78,10 +78,10 @@ O repositório não contém configuração de deploy automatizado nem configura�
 
 ## Testes existentes
 
-Os testes do backend estão em `backend/app/tests/` e usam pytest/FastAPI TestClient. Execute-os a partir de `backend/`:
+Os testes do backend estão em `backend/app/tests/` e usam pytest/FastAPI TestClient. Parte dos testes de autenticação simula a resposta do Firebase; execute-os a partir de `backend/`:
 
 ```bash
 pytest
 ```
 
-O `package.json` do frontend declara o script CRA `npm test`. Os testes atuais do backend cobrem sobretudo montagem e respostas básicas das rotas, não constituindo validação completa dos fluxos nem da autorização.
+O workflow do GitHub instala `backend/requirements.txt`, executa `pytest`, compila o Python e constrói o frontend antes de liberar o deploy no T480. O `package.json` do frontend também declara o script CRA `npm test`; não há suíte própria do frontend no momento.

@@ -6,7 +6,6 @@ sqlalchemy
 python-dotenv
 firebase-admin
 requests
-xgboost
 scikit-learn
 numpy
 pandas

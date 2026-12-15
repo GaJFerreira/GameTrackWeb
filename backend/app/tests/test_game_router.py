@@ -1,6 +1,7 @@
 # app/tests/test_game_router.py
 
 from fastapi.routing import APIRoute
+from app.routers.auth_router import verify_token
 
 FAKE_USER_ID = "test_user"
 
@@ -14,22 +15,31 @@ def _find_route(client, contains, method):
     return None
 
 
-def test_list_games_does_not_crash(client):
+def test_list_games_requires_authentication(client):
     path = _find_route(client, "/games/", "GET")
     assert path is not None, "Rota GET /games/{user_id} não encontrada"
 
     final_path = path.replace("{user_id}", FAKE_USER_ID)
     resp = client.get(final_path)
 
-    # Pode ser 200, 404, 401… mas NÃO pode ser 500
-    assert resp.status_code != 500
+    assert resp.status_code == 401
 
 
-def test_add_game_allows_empty_payload_and_does_not_crash(client):
+def test_add_game_requires_authentication(client):
     path = _find_route(client, "/games/", "POST")
     assert path is not None, "Rota POST /games/{user_id} não encontrada"
 
     final_path = path.replace("{user_id}", FAKE_USER_ID)
-    resp = client.post(final_path, json={})
+    resp = client.post(final_path, json={"appid": 1, "name": "Jogo de teste"})
 
-    assert resp.status_code in {200, 400}
+    assert resp.status_code == 401
+
+
+def test_user_cannot_read_another_users_games(client):
+    client.app.dependency_overrides[verify_token] = lambda: {"uid": "authenticated_user"}
+    try:
+        resp = client.get("/api/games/another_user")
+    finally:
+        client.app.dependency_overrides.pop(verify_token, None)
+
+    assert resp.status_code == 403

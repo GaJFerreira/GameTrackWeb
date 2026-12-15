@@ -14,12 +14,11 @@ def _find_route(client, contains, method):
     return None
 
 
-def test_recommendations_does_not_crash(client):
+def test_recommendations_require_authentication(client):
     path = _find_route(client, "/recommendations/", "GET")
     assert path is not None, "Rota GET /recommendations/{user_id} não encontrada"
 
     final_path = path.replace("{user_id}", FAKE_USER_ID)
     resp = client.get(final_path)
 
-    # Respostas aceitáveis:
-    assert resp.status_code in {200, 404, 500}
+    assert resp.status_code == 401

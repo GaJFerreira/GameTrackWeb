@@ -28,12 +28,15 @@ async def validate_steam_id(steam_id: str):
     Se inválido, lança HTTPException com mensagem clara.
     """
     url = (
-        f"http://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
+        f"https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
         f"?key={settings.steam_api_key}&steamids={steam_id}"
     )
 
-    async with httpx.AsyncClient() as client:
-        response = await client.get(url)
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url)
+    except httpx.RequestError as e:
+        raise HTTPException(status_code=502, detail="Erro ao comunicar com a Steam") from e
 
     if response.status_code != 200:
         raise HTTPException(status_code=502, detail="Erro ao comunicar com a Steam")
@@ -57,7 +60,7 @@ async def validate_steam_id(steam_id: str):
 
 
 # URLs base
-STEAM_PLAYER_API_URL = "http://api.steampowered.com"
+STEAM_PLAYER_API_URL = "https://api.steampowered.com"
 STEAM_STORE_API_URL = "https://store.steampowered.com/api/appdetails"
 
 
