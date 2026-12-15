@@ -21,10 +21,10 @@ O `GameBase` define, entre outros:
 | Grupo | Campos principais |
 | --- | --- |
 | Identificação Steam | `appid`, `name`, `img_icon_url`, `img_logo_url` |
-| Uso | `playtime_forever` (minutos segundo Steam), `horas_jogadas` (minutos convertidos e arredondados para horas inteiras na sincronização) |
+| Uso | `playtime_forever` (minutos segundo Steam), `horas_jogadas` (minutos convertidos para horas com até duas casas decimais) |
 | Organização pessoal | `status`, `interesse`, `nota_pessoal`, `data_compra`, `tipo_cadastro` |
 | Dados de jogo | `genero`, `desenvolvedor`, `publisher`, descrições, idiomas e data de lançamento |
-| Loja | `preco`, `metacritic`, requisitos, categorias |
+| Loja | `preco`, `is_free`, `metacritic`, requisitos PC/macOS/Linux, categorias, idiomas, lançamento, plataformas, site e suporte a controle |
 | Conquistas | `conquistas_totais`, `conquistas_obtidas` |
 
 Status aceitos pelo enum: `Não Iniciado`, `Não Tenho Interesse`, `Quero Jogar`, `Iniciado`, `Jogando`, `Finalizado`, `Pausado`, `Abandonado`. Interesse: `N/A`, `Alto`, `Médio`, `Baixo`. A sincronização protege campos de organização pessoal ao atualizar um jogo que já existe.
@@ -40,7 +40,7 @@ O contrato canônico usa `game_name`, `tipo` (`TEMPO` ou `CONCLUSAO`), `valor_me
 3. Firebase Authentication cria a conta.
 4. A API busca dados básicos do perfil Steam e grava o perfil em Firestore. Se essa gravação falhar, tenta remover a conta Firebase Auth recém-criada.
 5. Uma tarefa em segundo plano inicia sincronização Steam.
-6. O frontend chama `/auth/login`, recebe tokens e os mantém em `localStorage`.
+6. A resposta do cadastro já inclui os tokens Firebase, que o frontend mantém em `localStorage` para iniciar a sessão automaticamente.
 7. O cliente Axios envia o ID token como Bearer nas chamadas seguintes. O backend verifica o token e confere o UID contra o recurso solicitado.
 
 O login não implementa renovação automática com o refresh token; o interceptor remove ambos os tokens ao receber 401 e redireciona para `/login`.
@@ -48,13 +48,15 @@ O login não implementa renovação automática com o refresh token; o intercept
 ## Sincronização da biblioteca
 
 1. A API chama `IPlayerService/GetOwnedGames` com o Steam ID e a chave de API.
-2. Para cada jogo, consulta detalhes da loja e estatísticas de conquistas.
-3. Calcula `horas_jogadas` arredondando `playtime_forever / 60`; a interface exibe esse valor diretamente em horas.
+2. Para cada jogo, consulta detalhes da Steam Store e estatísticas de conquistas. Do `appdetails`, o serviço persiste descrição, desenvolvedor, publisher, gêneros, categorias, idiomas, data de lançamento, nota Metacritic, preço, plataformas, suporte a controle e requisitos de PC/macOS/Linux quando disponíveis.
+3. Calcula `horas_jogadas` a partir de `playtime_forever / 60`; a interface exibe o resultado em horas.
 4. Valida cada jogo com `GameBase` e grava em lotes de até 10.
 5. Se o documento já existe, atualiza dados Steam sem substituir campos pessoais protegidos; caso contrário, cria o documento.
 6. Atualiza metas e tenta treinar o classificador.
 
 A rotina processa jogos sequencialmente e pode levar tempo. Falhas gerais são registradas no log e retornam lista vazia; não há um endpoint de progresso da tarefa. Uma chamada imediata da biblioteca após solicitar sincronização pode ocorrer antes da conclusão.
+
+O endpoint autenticado `POST /api/games/{uid}` também busca os detalhes da Steam Store pelo AppID antes de gravar o jogo. Isso permite incluir um jogo manualmente mesmo que não apareça na biblioteca Steam do usuário; basta enviar o AppID se a Steam encontrar o jogo. Campos ausentes na Store API permanecem vazios.
 
 ## Recomendações
 

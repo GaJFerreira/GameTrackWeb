@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from typing import Optional, Dict, Any, Union
+from typing import Optional, Dict, Any, Union, List
 from enum import Enum
 
 class GameStatus(str, Enum):    
@@ -76,8 +76,16 @@ class GameBase(BaseModel):
 
     requisitos_minimos: Optional[Union[requisitosMinimos, Dict[str, Any], str]] = None
     requisitos_recomendados: Optional[Union[requisitosRecomendados, Dict[str, Any], str]] = None
+    requisitos_mac_minimos: Optional[str] = None
+    requisitos_mac_recomendados: Optional[str] = None
+    requisitos_linux_minimos: Optional[str] = None
+    requisitos_linux_recomendados: Optional[str] = None
 
     preco: Optional[precoDetalhes] = None
+    is_free: Optional[bool] = None
+    plataformas: Optional[List[str]] = None
+    website: Optional[str] = None
+    controller_support: Optional[str] = None
 
     categorias: Optional[str] = None
     data_lancamento: Optional[str] = None
@@ -89,7 +97,8 @@ class GameBase(BaseModel):
     )
 
 class GameCreate(GameBase):
-    pass
+    # A manual add can provide only appid; the Steam Store lookup supplies name.
+    name: Optional[str] = None
 
 
 class GameUpdate(BaseModel):

@@ -24,7 +24,7 @@ Cria uma conta Firebase, grava perfil no Firestore e agenda sincronização Stea
 }
 ```
 
-Resposta de sucesso: mensagem, `uid` Firebase e estado informativo `background_sync`. A validação Steam ocorre antes da criação da conta. A sincronização é agendada após a gravação do perfil.
+Resposta de sucesso: mensagem, `uid` Firebase, estado informativo `background_sync` e os tokens `id_token`, `refresh_token` e `expires_in` usados para iniciar a sessão automaticamente. A validação Steam ocorre antes da criação da conta. A sincronização é agendada após a gravação do perfil.
 
 ### `POST /api/auth/login`
 
@@ -56,11 +56,11 @@ Para conceder a claim administrativa, uma operação confiável no servidor pode
 | --- | --- | --- |
 | `GET /api/games/{user_id}` | Lista jogos | Bearer e UID correspondente |
 | `GET /api/games/{user_id}/{game_id}` | Lê um jogo | Bearer e UID correspondente |
-| `POST /api/games/{user_id}` | Cria jogo validado por `GameCreate` | Bearer e UID correspondente |
+| `POST /api/games/{user_id}` | Cria jogo validado por `GameCreate` e enriquece os dados pelo Steam AppID quando disponível | Bearer e UID correspondente |
 | `PUT /api/games/{user_id}/{game_id}` | Atualiza campos enviados | Bearer e UID correspondente |
 | `DELETE /api/games/{user_id}/{game_id}` | Remove jogo | Bearer e UID correspondente |
 
-Jogos Steam e jogos criados manualmente usam o Steam `appid` como ID de documento. O POST exige `appid` e `name` conforme `GameCreate`. A listagem devolve os dados salvos no Firestore.
+Jogos Steam e jogos criados manualmente usam o Steam `appid` como ID de documento. O POST exige `appid`; `name` pode ser omitido quando o AppID existe na Steam Store. Antes de gravar, consulta `appdetails` para preencher os metadados, sem exigir que o jogo pertença à biblioteca Steam do usuário. Se a consulta não encontrar o AppID e nenhum nome for enviado, responde HTTP 422. A listagem devolve os dados salvos no Firestore.
 
 ## Steam
 

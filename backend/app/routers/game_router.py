@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from .. import database
 from ..schemas.game_schema import GameCreate
+from ..services.steam_services import enrich_game_with_store_details
 from .auth_router import verify_user_access
 
 router = APIRouter(
@@ -30,8 +31,17 @@ def add_game(
             .collection("games")
             .document(str(game.appid))
         )
-        ref.set(game.model_dump())
+        game_data = game.model_dump(exclude_unset=True)
+        game_data = enrich_game_with_store_details(game_data)
+        if not game_data.get("name"):
+            raise HTTPException(
+                status_code=422,
+                detail="Nome ausente. Informe um nome ou use um AppID encontrado na Steam Store.",
+            )
+        ref.set(game_data, merge=True)
         return {"message": "Jogo adicionado com sucesso!", "id": ref.id}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

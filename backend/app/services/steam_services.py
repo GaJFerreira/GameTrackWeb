@@ -96,6 +96,91 @@ def fetch_game_details_from_store(appid: int) -> dict:
         return {"error": f"Erro loja: {e}"}
 
 
+def enrich_game_with_store_details(game_data: dict, details: dict | None = None) -> dict:
+    """Add Steam Store metadata to a game payload before persisting it."""
+    enriched = dict(game_data)
+    appid = int(enriched["appid"])
+    details = details if details is not None else fetch_game_details_from_store(appid)
+    if details.get("error"):
+        return enriched
+
+    if details.get("name"):
+        enriched["name"] = details["name"]
+    if details.get("header_image"):
+        enriched["img_logo_url"] = details["header_image"]
+
+    enriched["descricao"] = details.get("short_description") or enriched.get("descricao")
+    enriched["descricao_completa"] = details.get("detailed_description") or enriched.get("descricao_completa")
+    enriched["sobre"] = details.get("about_the_game") or enriched.get("sobre")
+    enriched["linguas"] = details.get("supported_languages") or enriched.get("linguas")
+    enriched["website"] = details.get("website") or enriched.get("website")
+    enriched["controller_support"] = details.get("controller_support") or enriched.get("controller_support")
+
+    pc_requirements = details.get("pc_requirements") or {}
+    if isinstance(pc_requirements, dict):
+        enriched["requisitos_minimos"] = pc_requirements.get("minimum") or None
+        enriched["requisitos_recomendados"] = pc_requirements.get("recommended") or None
+
+    for source_key, minimum_key, recommended_key in (
+        ("mac_requirements", "requisitos_mac_minimos", "requisitos_mac_recomendados"),
+        ("linux_requirements", "requisitos_linux_minimos", "requisitos_linux_recomendados"),
+    ):
+        requirements = details.get(source_key) or {}
+        if isinstance(requirements, dict):
+            enriched[minimum_key] = requirements.get("minimum") or None
+            enriched[recommended_key] = requirements.get("recommended") or None
+
+    genres = details.get("genres") or []
+    if genres:
+        enriched["genero"] = ", ".join(item["description"] for item in genres if item.get("description"))
+
+    developers = details.get("developers") or []
+    if developers:
+        enriched["desenvolvedor"] = ", ".join(developers)
+
+    publishers = details.get("publishers") or []
+    if publishers:
+        enriched["publisher"] = ", ".join(publishers)
+
+    categories = details.get("categories") or []
+    if categories:
+        enriched["categorias"] = ", ".join(item["description"] for item in categories if item.get("description"))
+
+    release_date = details.get("release_date") or {}
+    if isinstance(release_date, dict):
+        enriched["data_lancamento"] = release_date.get("date") or None
+
+    metacritic = details.get("metacritic") or {}
+    if isinstance(metacritic, dict):
+        enriched["metacritic"] = metacritic.get("score")
+
+    platforms = details.get("platforms") or {}
+    if isinstance(platforms, dict):
+        enriched["plataformas"] = [
+            platform for platform in ("windows", "mac", "linux")
+            if platforms.get(platform)
+        ]
+
+    enriched["is_free"] = bool(details.get("is_free", False))
+    price = details.get("price_overview") or {}
+    if isinstance(price, dict) and price:
+        enriched["preco"] = {
+            "moeda": price.get("currency"),
+            "preco_original": price.get("initial"),
+            "preco_final": price.get("final"),
+            "desconto_percentual": price.get("discount_percent"),
+        }
+    elif enriched["is_free"]:
+        enriched["preco"] = {
+            "moeda": None,
+            "preco_original": 0,
+            "preco_final": 0,
+            "desconto_percentual": 0,
+        }
+
+    return enriched
+
+
 # ===========================================================
 # CONQUISTAS — TOTAL E OBTIDAS PELO JOGADOR
 # ===========================================================
@@ -179,34 +264,15 @@ def sync_steam_library(user_id: str, steam_id: str) -> list:
             appid = int(game_dict["appid"])
             game_dict["appid"] = appid
 
-            # Detalhes da loja
+            # Details from the Steam Store (some fields are optional per game).
             full_details = fetch_game_details_from_store(appid)
-
-            if not full_details.get("error"):
-                app_type = full_details.get("type", "").lower()
-                if app_type != "game":
-                    continue
-
-                game_dict["img_logo_url"] = full_details.get("header_image")
-                game_dict["dados_loja"] = full_details
-                game_dict["descricao"] = full_details.get("short_description")
-                game_dict["descricao_completa"] = full_details.get("detailed_description")
-
-                # A Store API returns requirements under pc_requirements as HTML,
-                # not as top-level requirements_minimos/requisitos_recomendados.
-                pc_requirements = full_details.get("pc_requirements") or {}
-                if isinstance(pc_requirements, dict):
-                    game_dict["requisitos_minimos"] = pc_requirements.get("minimum") or None
-                    game_dict["requisitos_recomendados"] = pc_requirements.get("recommended") or None
-
-                if "genres" in full_details:
-                    game_dict["genero"] = ", ".join(g["description"] for g in full_details["genres"])
-
-                if "developers" in full_details:
-                    game_dict["desenvolvedor"] = ", ".join(full_details["developers"])
-
-                if "publishers" in full_details:
-                    game_dict["publisher"] = ", ".join(full_details["publishers"])
+            if not full_details.get("error") and full_details.get("type", "").lower() != "game":
+                continue
+            game_dict = (
+                enrich_game_with_store_details(game_dict, full_details)
+                if not full_details.get("error")
+                else game_dict
+            )
 
             # Status
             if "playtime_forever" in game_dict:

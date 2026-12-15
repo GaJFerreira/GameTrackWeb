@@ -58,8 +58,12 @@ const GameDetails = () => {
   };
 
   const formatPrice = (priceObj) => {
-    if (!priceObj || !priceObj.preco_final) return "Grátis / Não disponível";
-    return (priceObj.preco_final / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    if (gameData?.is_free) return "Grátis";
+    if (!priceObj || priceObj.preco_final == null) return "Não disponível";
+    return (priceObj.preco_final / 100).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: priceObj.moeda || 'BRL'
+    });
   };
 
   const getPlayedHours = (game) => {
@@ -71,6 +75,11 @@ const GameDetails = () => {
     }
     return Number.isFinite(storedHours) ? storedHours : 0;
   };
+
+  const otherPlatformRequirements = [
+    { label: 'macOS', minimum: gameData?.requisitos_mac_minimos, recommended: gameData?.requisitos_mac_recomendados },
+    { label: 'Linux', minimum: gameData?.requisitos_linux_minimos, recommended: gameData?.requisitos_linux_recomendados }
+  ].filter((requirements) => requirements.minimum || requirements.recommended);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -168,6 +177,22 @@ const GameDetails = () => {
                 <span className="d-block text-white-50 small mb-1">Gênero Principal</span>
                 <span className="text-white fw-medium">{gameData.genero ? gameData.genero.split(',')[0] : 'N/A'}</span>
               </li>
+              <li className="mt-3">
+                <span className="d-block text-white-50 small mb-1">Plataformas</span>
+                <span className="text-white fw-medium">{gameData.plataformas?.join(', ') || 'N/A'}</span>
+              </li>
+              {gameData.controller_support && (
+                <li className="mt-3">
+                  <span className="d-block text-white-50 small mb-1">Suporte a controle</span>
+                  <span className="text-white fw-medium">{gameData.controller_support}</span>
+                </li>
+              )}
+              {gameData.website && (
+                <li className="mt-3">
+                  <span className="d-block text-white-50 small mb-1">Site oficial</span>
+                  <a className="text-info" href={gameData.website} target="_blank" rel="noreferrer">{gameData.website}</a>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -252,6 +277,11 @@ const GameDetails = () => {
                   {gen}
                 </span>
               ))}
+              {gameData.categorias && gameData.categorias.split(', ').map((category, idx) => (
+                <span key={`category-${idx}`} className="badge bg-primary bg-opacity-25 border border-primary border-opacity-25 text-white">
+                  {category}
+                </span>
+              ))}
               {gameData.metacritic && (
                  <span className="badge border border-warning text-warning">
                    Metacritic: {gameData.metacritic}
@@ -309,6 +339,13 @@ const GameDetails = () => {
                   )}
 
                 </div>
+                {otherPlatformRequirements.map((requirements) => (
+                  <div key={requirements.label} className="bg-black bg-opacity-25 p-3 rounded-3 text-light small font-monospace mt-3" style={{ opacity: 0.85 }}>
+                    <strong>{requirements.label}</strong>
+                    {requirements.minimum && <div className="mt-2" dangerouslySetInnerHTML={{ __html: requirements.minimum }} />}
+                    {requirements.recommended && <div className="mt-2 pt-2 border-top border-secondary border-opacity-25" dangerouslySetInnerHTML={{ __html: requirements.recommended }} />}
+                  </div>
+                ))}
               </div>
 
               {/* Idiomas */}
