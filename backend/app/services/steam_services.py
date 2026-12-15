@@ -192,6 +192,13 @@ def sync_steam_library(user_id: str, steam_id: str) -> list:
                 game_dict["descricao"] = full_details.get("short_description")
                 game_dict["descricao_completa"] = full_details.get("detailed_description")
 
+                # A Store API returns requirements under pc_requirements as HTML,
+                # not as top-level requirements_minimos/requisitos_recomendados.
+                pc_requirements = full_details.get("pc_requirements") or {}
+                if isinstance(pc_requirements, dict):
+                    game_dict["requisitos_minimos"] = pc_requirements.get("minimum") or None
+                    game_dict["requisitos_recomendados"] = pc_requirements.get("recommended") or None
+
                 if "genres" in full_details:
                     game_dict["genero"] = ", ".join(g["description"] for g in full_details["genres"])
 
@@ -203,7 +210,8 @@ def sync_steam_library(user_id: str, steam_id: str) -> list:
 
             # Status
             if "playtime_forever" in game_dict:
-                game_dict["horas_jogadas"] = round(game_dict["playtime_forever"] / 60)
+                # Keep fractional hours so short sessions do not become 0h.
+                game_dict["horas_jogadas"] = round(max(0, game_dict["playtime_forever"]) / 60, 2)
                 game_dict["status"] = (
                     "Iniciado" if game_dict["horas_jogadas"] > 0 else "Não Iniciado"
                 )

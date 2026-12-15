@@ -33,30 +33,25 @@ const Cadastro = ({ onLogin }) => {
     setLoading(true);
 
     try {
-      await api.post("/auth/register", {
+      const registerResponse = await api.post("/auth/register", {
         email: formData.email,
         password: formData.password,
         steam_id: formData.steamId
       });
-      toast("Conta criada com sucesso!.");
 
-      const loginResponse = await api.post("/auth/login", {
-        email: formData.email,
-        password: formData.password
-      });
-
-      const { id_token, refresh_token } = loginResponse.data;
+      const { id_token, refresh_token } = registerResponse.data;
+      if (!id_token || !refresh_token) {
+        throw new Error("O cadastro foi concluído, mas a sessão automática não foi retornada.");
+      }
       localStorage.setItem("token", id_token);
       localStorage.setItem("refreshToken", refresh_token);
       onLogin?.();
-      
-      toast("Conta criada! Bem-vindo.");
-
+      toast.success("Conta criada! Bem-vindo.");
       navigate("/biblioteca");
 
     } catch (err) {
         console.error(err);
-        const msg = err.response?.data?.detail || "Erro ao realizar cadastro.";
+        const msg = err.response?.data?.detail || err.message || "Erro ao realizar cadastro.";
         setError(msg);
 
     } finally {

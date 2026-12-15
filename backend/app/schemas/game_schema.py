@@ -61,7 +61,7 @@ class GameBase(BaseModel):
     interesse: Optional[str] = "N/A"
     status: GameStatus = GameStatus.nao_iniciado
     nota_pessoal: Optional[int] = 0
-    horas_jogadas: int = 0
+    horas_jogadas: float = 0
 
     conquistas_totais: int = 0
     conquistas_obtidas: int = 0

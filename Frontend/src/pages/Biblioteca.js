@@ -89,7 +89,7 @@ const Biblioteca = () => {
                 title={game.name} 
                 genre={game.genero || "Gênero não definido"} 
                 rating={game.nota_pessoal || 0} 
-                hours={game.horas_jogadas || 0} 
+                hours={game.horas_jogadas ?? (Number(game.playtime_forever || 0) / 60)}
                 image={getGameImage(game)}
               />
             </div>

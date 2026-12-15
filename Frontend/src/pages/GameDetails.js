@@ -62,6 +62,16 @@ const GameDetails = () => {
     return (priceObj.preco_final / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   };
 
+  const getPlayedHours = (game) => {
+    const storedHours = Number(game?.horas_jogadas);
+    const playedMinutes = Number(game?.playtime_forever) || 0;
+    // Older Firestore documents may have playtime_forever but no horas_jogadas.
+    if ((!Number.isFinite(storedHours) || storedHours === 0) && playedMinutes > 0) {
+      return playedMinutes / 60;
+    }
+    return Number.isFinite(storedHours) ? storedHours : 0;
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!userData || !gameData) return;
@@ -111,7 +121,7 @@ const GameDetails = () => {
               <div className="d-flex justify-content-around text-white">
                 <div className="text-center">
                   <FaClock className="text-primary mb-1 h5" />
-                  <div className="small fw-bold">{Math.round(Number(gameData.horas_jogadas) || 0)}h</div>
+                  <div className="small fw-bold">{getPlayedHours(gameData).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}h</div>
                   <div className="text-white-50" style={{fontSize: '0.7rem'}}>JOGADAS</div>
                 </div>
                 <div className="text-center">

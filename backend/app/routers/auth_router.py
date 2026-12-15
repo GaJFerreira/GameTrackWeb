@@ -62,6 +62,41 @@ def rollback_auth_account(user_record):
         print(f"Falha ao remover conta Firebase criada parcialmente: {rollback_error}")
 
 
+def sign_in_with_password(
+    email: str, password: str, during_registration: bool = False
+) -> dict:
+    """Exchange Firebase email/password credentials for a browser session."""
+    url = (
+        "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword"
+        f"?key={settings.firebase_web_api_key}"
+    )
+    try:
+        resp = requests.post(
+            url,
+            json={"email": email, "password": password, "returnSecureToken": True},
+            timeout=10,
+        )
+        data = resp.json()
+    except (requests.RequestException, ValueError) as e:
+        raise HTTPException(
+            status_code=502,
+            detail="Não foi possível comunicar com o Firebase para iniciar a sessão.",
+        ) from e
+
+    if resp.status_code != 200:
+        if during_registration:
+            detail = "Não foi possível iniciar a sessão automática; o cadastro foi cancelado. Tente novamente."
+        else:
+            detail = "Email ou senha inválidos."
+        raise HTTPException(status_code=400, detail=detail)
+
+    return {
+        "id_token": data["idToken"],
+        "refresh_token": data["refreshToken"],
+        "expires_in": data["expiresIn"],
+    }
+
+
 # ============================================================
 # REGISTER COM VALIDAÇÃO DE STEAM ID
 # ============================================================
@@ -83,6 +118,12 @@ async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks
             email=body.email,
             password=body.password,
             display_name=body.steam_id
+        )
+
+        # Return a Firebase browser session with the registration response, so
+        # the frontend does not need a second login request after account creation.
+        session = sign_in_with_password(
+            body.email, body.password, during_registration=True
         )
 
         # 3) CRIA OBJETO PARA SALVAR NO BANCO LOCAL
@@ -109,7 +150,8 @@ async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks
         return {
             "message": "Conta criada! Seus jogos aparecerão na biblioteca em breve.",
             "uid": user_firebase.uid,
-            "background_sync": "Iniciado"
+            "background_sync": "Iniciado",
+            **session,
         }
 
     except HTTPException as e:
@@ -126,27 +168,7 @@ async def register_user(body: RegisterRequest, background_tasks: BackgroundTasks
 # ============================================================
 @router.post("/login")
 def login_user(body: LoginRequest):
-    url = f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={settings.firebase_web_api_key}"
-    payload = {
-        "email": body.email,
-        "password": body.password,
-        "returnSecureToken": True
-    }
-
-    try:
-        resp = requests.post(url, json=payload, timeout=10)
-        data = resp.json()
-    except (requests.RequestException, ValueError) as e:
-        raise HTTPException(status_code=502, detail="Não foi possível comunicar com o Firebase.") from e
-
-    if resp.status_code != 200:
-        raise HTTPException(status_code=400, detail=data.get("error", {}).get("message"))
-
-    return {
-        "id_token": data["idToken"],
-        "refresh_token": data["refreshToken"],
-        "expires_in": data["expiresIn"]
-    }
+    return sign_in_with_password(body.email, body.password)
 
 
 # ============================================================

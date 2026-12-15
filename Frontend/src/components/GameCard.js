@@ -46,7 +46,7 @@ const GameCard = ({ id, title, genre, image, rating, hours, tag, tagColor }) => 
           </div>
           <div className="d-flex align-items-center text-secondary">
             <FaClock className="me-2" />
-            <small>{hours ? `${hours}h` : 'N/A'}</small>
+            <small>{Number(hours) > 0 ? `${Number(hours).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}h` : 'N/A'}</small>
           </div>
         </div>
       </div>
